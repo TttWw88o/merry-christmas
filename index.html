@@ -13,6 +13,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#02040b}
 body{background:radial-gradient(110% 75% at 50% 42%,#0c1a3a 0%,#071029 40%,#030714 72%,#010208 100%);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
+#bl{pointer-events:none;filter:blur(5px);-webkit-filter:blur(5px);mix-blend-mode:screen;opacity:.5}
+@media(max-width:640px){#bl{opacity:.4}}
+@media(hover:none){#grain{display:none}}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 45%,transparent 50%,rgba(0,0,4,.6) 100%)}
 #grain{position:fixed;inset:-40px;pointer-events:none;opacity:.06;mix-blend-mode:overlay;animation:grain .9s steps(5) infinite}
 @keyframes grain{20%{transform:translate(-14px,8px)}40%{transform:translate(10px,-12px)}60%{transform:translate(-6px,14px)}80%{transform:translate(12px,4px)}}
@@ -40,6 +43,7 @@ button:focus-visible{outline:2px solid #ffdca0;outline-offset:3px}
 </head>
 <body>
 <canvas id="c" aria-label="粒子汇聚成旋转的圣诞树，下方写着 Merry Christmas"></canvas>
+<canvas id="bl" aria-hidden="true"></canvas>
 <div id="vig"></div>
 <div id="grain"></div>
 <div id="intro" role="button" tabindex="0" aria-label="点亮圣诞树"><div><span id="dot"></span><p>轻触 · 点亮圣诞树</p></div></div>
@@ -50,7 +54,7 @@ button:focus-visible{outline:2px solid #ffdca0;outline-offset:3px}
 {
 const $ = id => document.getElementById(id);
 const cv = $('c'), ctx = cv.getContext('2d');
-const bc = document.createElement('canvas'), bctx = bc.getContext('2d');
+const bc = $('bl'), bctx = bc.getContext('2d');
 const intro = $('intro'), btn = $('replay'), hint = $('hint'), mbtn = $('music');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FONT = '"Great Vibes","Segoe Script","Brush Script MT",cursive';
@@ -153,10 +157,10 @@ function build() {
 }
 
 function layout() {
-  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  DPR = Math.min(devicePixelRatio || 1, 3); W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  bc.width = Math.max(1, Math.round(cv.width / 4)); bc.height = Math.max(1, Math.round(cv.height / 4));
-  bctx.filter = 'blur(2px)';
+  cv.style.width = bc.style.width = W + 'px'; cv.style.height = bc.style.height = H + 'px';
+  bc.width = Math.max(1, Math.round(W / 3)); bc.height = Math.max(1, Math.round(H / 3));
   F = W < 640 ? .6 : W < 1100 ? .85 : 1;
   FS = Math.min(W * .13, H * .11);
   const gap = FS * .3;
@@ -425,7 +429,7 @@ function frame(now) {
       const e = ease(clamp(u)), m = 1 - e;
       const x = m * m * q.sx + 2 * m * e * q.cx + e * e * q.x, y = m * m * q.sy + 2 * m * e * q.cy + e * e * q.y;
       let a = clamp(u * 4);
-      if (u >= 1) a *= (1 - ta * .6) * (.7 + .3 * Math.sin(T * q.ts + q.ph));
+      if (u >= 1) a *= (1 - ta * .9) * (.7 + .3 * Math.sin(T * q.ts + q.ph));
       dot(q.sp, x, y, q.sz * TU * (u < 1 ? 1.3 : 1), a);
       if (u >= 1) {
         const gl = Math.max(0, Math.sin(T * q.ts * .41 + q.ph * 3)) ** 50;
@@ -461,7 +465,7 @@ function frame(now) {
     if (b.dp <= .6) continue;
     b.y += b.vy * dt; if (b.y < -.15) { b.y = 1.15; b.x = rnd(1); }
     const r = b.r * (.8 + b.dp);
-    ctx.globalAlpha = b.a * (started ? clamp((T - 2) / 4) : .3) * (.6 + .4 * Math.sin(G * .4 + b.ph));
+    ctx.globalAlpha = b.a * (W < 640 ? .45 : 1) * (started ? clamp((T - 2) / 4) : .3) * (.6 + .4 * Math.sin(G * .4 + b.ph));
     ctx.drawImage(b.img, b.x * W + Math.sin(G * .12 + b.ph) * 30 - mx * 40 * b.dp - r, b.y * H - my * 24 * b.dp - r, r * 2, r * 2);
   }
 
@@ -471,12 +475,9 @@ function frame(now) {
     dot(WHITE, W / 2, H * .46, 30 * (1 - k), 1 - k);
   }
 
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  bctx.globalCompositeOperation = 'copy'; bctx.globalAlpha = 1;
-  bctx.drawImage(cv, 0, 0, bc.width, bc.height);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5;
-  ctx.drawImage(bc, 0, 0, cv.width, cv.height);
   ctx.globalAlpha = 1;
+  bctx.globalCompositeOperation = 'copy';
+  bctx.drawImage(cv, 0, 0, bc.width, bc.height);
 
   if (T > 12.5) { btn.classList.add('on'); hint.classList.add('on'); }
   requestAnimationFrame(frame);
